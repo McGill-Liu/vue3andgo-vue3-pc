@@ -5,31 +5,40 @@ import { ElMessage } from 'element-plus'
 import client from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 
+const TEXT = {
+  superAdmin: '\u8d85\u7ea7\u7ba1\u7406\u5458',
+  operator: '\u4e1a\u52a1\u5458',
+  loginSuccess: '\u767b\u5f55\u6210\u529f',
+  title: '\u79ef\u5206\u5546\u57ce\u540e\u53f0\u767b\u5f55',
+  desc: '\u767b\u5f55\u540e\u53ef\u5904\u7406\u901a\u77e5\u3001\u5546\u54c1\u3001\u8ba2\u5355\u548c\u7528\u6237\u7ba1\u7406\u7b49\u540e\u53f0\u4e1a\u52a1\u3002',
+  account: '\u8d26\u53f7',
+  password: '\u5bc6\u7801',
+  submit: '\u767b\u5f55'
+}
+
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
-const savedPassword = localStorage.getItem('pc_saved_password') || ''
-const rememberPassword = ref(Boolean(savedPassword))
 const accountOptions = [
-  { label: '超级管理员', phone: '13800000000' },
-  { label: '业务员', phone: '13900000000' }
+  { label: TEXT.superAdmin, name: TEXT.superAdmin },
+  { label: TEXT.operator, name: TEXT.operator }
 ]
+
 const form = reactive({
-  phone: accountOptions[0].phone,
-  password: savedPassword
+  name: accountOptions[0].name,
+  password: ''
 })
+
+function handleAccountChange() {
+  form.password = ''
+}
 
 async function submit() {
   loading.value = true
   try {
     const res = await client.post('/auth/admin/login', form)
     auth.setProfile(res.data)
-    if (rememberPassword.value) {
-      localStorage.setItem('pc_saved_password', form.password)
-    } else {
-      localStorage.removeItem('pc_saved_password')
-    }
-    ElMessage.success('登录成功')
+    ElMessage.success(TEXT.loginSuccess)
     router.push('/')
   } catch (error) {
     ElMessage.error(error.message)
@@ -43,24 +52,30 @@ async function submit() {
   <div class="login-shell">
     <div class="login-card page-card">
       <div class="eyebrow">Points Mall Admin</div>
-      <h1>积分商城后台登录</h1>
-      <p>登录后可处理通知、商品、订单和用户管理等后台业务。</p>
+      <h1>{{ TEXT.title }}</h1>
+      <p>{{ TEXT.desc }}</p>
       <el-form label-position="top">
-        <el-form-item label="账号">
-          <el-select v-model="form.phone" style="width: 100%">
+        <el-form-item :label="TEXT.account">
+          <el-select v-model="form.name" style="width: 100%" @change="handleAccountChange">
             <el-option
               v-for="item in accountOptions"
-              :key="item.phone"
+              :key="item.name"
               :label="item.label"
-              :value="item.phone"
+              :value="item.name"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="密码">
-          <el-input v-model="form.password" type="password" show-password autocomplete="new-password" />
+        <el-form-item :label="TEXT.password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            show-password
+            autocomplete="new-password"
+          />
         </el-form-item>
-        <el-checkbox v-model="rememberPassword">保存密码</el-checkbox>
-        <el-button class="submit-btn" type="primary" :loading="loading" @click="submit">登录</el-button>
+        <el-button class="submit-btn" type="primary" :loading="loading" @click="submit">
+          {{ TEXT.submit }}
+        </el-button>
       </el-form>
     </div>
   </div>

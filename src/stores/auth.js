@@ -6,7 +6,7 @@ export const useAuthStore = defineStore('auth', {
     notificationCount: 0
   }),
   getters: {
-    isLoggedIn: (state) => Boolean(state.profile?.accessToken),
+    isLoggedIn: (state) => Boolean(state.profile?.accessToken) && Number(localStorage.getItem('pc_expires_at') || 0) > Date.now(),
     role: (state) => state.profile?.role || '',
     permissions: (state) => state.profile?.permissions || {},
     isSuperAdmin() {
@@ -19,6 +19,7 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('pc_profile', JSON.stringify(payload))
       localStorage.setItem('pc_access_token', payload.accessToken)
       localStorage.setItem('pc_refresh_token', payload.refreshToken)
+      localStorage.setItem('pc_expires_at', String(Date.now() + 2 * 60 * 60 * 1000))
     },
     logout() {
       this.profile = null
@@ -26,9 +27,13 @@ export const useAuthStore = defineStore('auth', {
       localStorage.removeItem('pc_profile')
       localStorage.removeItem('pc_access_token')
       localStorage.removeItem('pc_refresh_token')
+      localStorage.removeItem('pc_expires_at')
     },
     setNotificationCount(count) {
       this.notificationCount = count
+    },
+    remainingSessionMs() {
+      return Math.max(0, Number(localStorage.getItem('pc_expires_at') || 0) - Date.now())
     },
     hasViewPermission(menuKey) {
       if (this.isSuperAdmin) return true

@@ -10,8 +10,8 @@ const TEXT = {
   operator: '\u4e1a\u52a1\u5458',
   loginSuccess: '\u767b\u5f55\u6210\u529f',
   title: '\u79ef\u5206\u5546\u57ce\u540e\u53f0\u767b\u5f55',
-  desc: '\u767b\u5f55\u540e\u53ef\u5904\u7406\u901a\u77e5\u3001\u5546\u54c1\u3001\u8ba2\u5355\u548c\u7528\u6237\u7ba1\u7406\u7b49\u540e\u53f0\u4e1a\u52a1\u3002',
-  account: '\u8d26\u53f7',
+  desc: '\u767b\u5f55\u540e\u53ef\u5904\u7406\u901a\u77e5\u3001\u5546\u54c1\u3001\u8ba2\u5355\u548c\u5ba2\u6237\u7ba1\u7406\u7b49\u540e\u53f0\u4e1a\u52a1\u3002',
+  account: '\u7528\u6237\u540d',
   password: '\u5bc6\u7801',
   submit: '\u767b\u5f55'
 }
@@ -19,24 +19,26 @@ const TEXT = {
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
-const accountOptions = [
-  { label: TEXT.superAdmin, name: TEXT.superAdmin },
-  { label: TEXT.operator, name: TEXT.operator }
-]
-
+const savedLoginKey = 'admin_saved_login'
+const savedLogin = JSON.parse(localStorage.getItem(savedLoginKey) || 'null')
+const rememberPassword = ref(true)
 const form = reactive({
-  name: accountOptions[0].name,
-  password: ''
+  name: savedLogin?.name || '',
+  password: savedLogin?.password || ''
 })
-
-function handleAccountChange() {
-  form.password = ''
-}
 
 async function submit() {
   loading.value = true
   try {
     const res = await client.post('/auth/admin/login', form)
+    if (rememberPassword.value) {
+      localStorage.setItem(savedLoginKey, JSON.stringify({
+        name: form.name,
+        password: form.password
+      }))
+    } else {
+      localStorage.removeItem(savedLoginKey)
+    }
     auth.setProfile(res.data)
     ElMessage.success(TEXT.loginSuccess)
     router.push('/')
@@ -54,26 +56,27 @@ async function submit() {
       <div class="eyebrow">Points Mall Admin</div>
       <h1>{{ TEXT.title }}</h1>
       <p>{{ TEXT.desc }}</p>
-      <el-form label-position="top">
+      <el-form label-position="top" autocomplete="on" @submit.prevent="submit">
         <el-form-item :label="TEXT.account">
-          <el-select v-model="form.name" style="width: 100%" @change="handleAccountChange">
-            <el-option
-              v-for="item in accountOptions"
-              :key="item.name"
-              :label="item.label"
-              :value="item.name"
-            />
-          </el-select>
+          <el-input
+            v-model="form.name"
+            name="username"
+            autocomplete="username"
+            placeholder="请输入用户名"
+          />
         </el-form-item>
         <el-form-item :label="TEXT.password">
           <el-input
             v-model="form.password"
+            name="password"
             type="password"
             show-password
-            autocomplete="new-password"
+            autocomplete="current-password"
+            placeholder="请输入密码"
           />
         </el-form-item>
-        <el-button class="submit-btn" type="primary" :loading="loading" @click="submit">
+        <el-checkbox v-model="rememberPassword">保存账号密码</el-checkbox>
+        <el-button class="submit-btn" native-type="submit" type="primary" :loading="loading">
           {{ TEXT.submit }}
         </el-button>
       </el-form>

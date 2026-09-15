@@ -19,32 +19,25 @@ const TEXT = {
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
-const savedLoginKey = 'admin_saved_login'
-const savedLogin = JSON.parse(localStorage.getItem(savedLoginKey) || 'null')
-const rememberPassword = ref(true)
+const fieldNonce = Math.random().toString(36).slice(2)
+const savedAdminNameKey = 'pc_saved_admin_name'
 const form = reactive({
-  name: savedLogin?.name || '',
-  password: savedLogin?.password || ''
+  name: localStorage.getItem(savedAdminNameKey) || '',
+  password: ''
 })
 
 async function submit() {
   loading.value = true
   try {
     const res = await client.post('/auth/admin/login', form)
-    if (rememberPassword.value) {
-      localStorage.setItem(savedLoginKey, JSON.stringify({
-        name: form.name,
-        password: form.password
-      }))
-    } else {
-      localStorage.removeItem(savedLoginKey)
-    }
     auth.setProfile(res.data)
+    localStorage.setItem(savedAdminNameKey, form.name.trim())
     ElMessage.success(TEXT.loginSuccess)
     router.push('/')
   } catch (error) {
     ElMessage.error(error.message)
   } finally {
+    form.password = ''
     loading.value = false
   }
 }
@@ -56,7 +49,7 @@ async function submit() {
       <div class="eyebrow">Points Mall Admin</div>
       <h1>{{ TEXT.title }}</h1>
       <p>{{ TEXT.desc }}</p>
-      <el-form label-position="top" autocomplete="on" @submit.prevent="submit">
+      <el-form label-position="top" autocomplete="off" @submit.prevent="submit">
         <el-form-item :label="TEXT.account">
           <el-input
             v-model="form.name"
@@ -68,14 +61,15 @@ async function submit() {
         <el-form-item :label="TEXT.password">
           <el-input
             v-model="form.password"
-            name="password"
+            :name="`admin-secret-${fieldNonce}`"
             type="password"
             show-password
-            autocomplete="current-password"
+            autocomplete="one-time-code"
+            data-lpignore="true"
+            data-1p-ignore="true"
             placeholder="请输入密码"
           />
         </el-form-item>
-        <el-checkbox v-model="rememberPassword">保存账号密码</el-checkbox>
         <el-button class="submit-btn" native-type="submit" type="primary" :loading="loading">
           {{ TEXT.submit }}
         </el-button>

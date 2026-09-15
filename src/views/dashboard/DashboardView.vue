@@ -4,7 +4,7 @@ import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
 const permissionLabels = {
-  NOTIFICATIONS: '通知中心',
+  NOTIFICATIONS: '待办事项',
   USERS: '客户管理',
   POINTS: '积分流水',
   PRODUCTS: '商品管理',

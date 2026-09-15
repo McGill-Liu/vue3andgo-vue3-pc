@@ -6,7 +6,7 @@ import client from '../../api/client'
 const TEXT = {
   superAdmin: '\u8d85\u7ea7\u7ba1\u7406\u5458',
   pageTitle: '\u5458\u5de5\u7ba1\u7406',
-  pageDesc: '\u53ea\u6709\u8d85\u7ea7\u7ba1\u7406\u5458\u53ef\u89c1\u3002\u53ef\u65b0\u589e\u5458\u5de5\uff0c\u5e76\u6309\u5de6\u4fa7\u83dc\u5355\u914d\u7f6e\u67e5\u770b\u6216\u7f16\u8f91\u6743\u9650\u3002',
+  pageDesc: '\u53ea\u6709\u8d85\u7ea7\u7ba1\u7406\u5458\u53ef\u89c1\u3002\u53ef\u65b0\u589e\u5458\u5de5\uff0c\u5e76\u6309\u5de6\u4fa7\u83dc\u5355\u914d\u7f6e\u67e5\u770b\u6216\u7f16\u8f91\u6743\u9650\u3002\u8d85\u7ea7\u7ba1\u7406\u5458\u5bc6\u7801\u53ea\u80fd\u7531\u672c\u4eba\u767b\u5f55\u540e\u4fee\u6539\u3002',
   create: '\u65b0\u589e\u5458\u5de5',
   edit: '\u7f16\u8f91',
   enabled: '\u542f\u7528',
@@ -33,13 +33,15 @@ const TEXT = {
 }
 
 const permissionOptions = [
-  { key: 'NOTIFICATIONS', label: '\u901a\u77e5\u4e2d\u5fc3' },
+  { key: 'NOTIFICATIONS', label: '待办事项' },
   { key: 'USERS', label: '\u5ba2\u6237\u7ba1\u7406' },
   { key: 'POINTS', label: '\u79ef\u5206\u6d41\u6c34' },
+  { key: 'PRODUCT_CATEGORIES', label: '\u5546\u54c1\u5206\u7c7b' },
   { key: 'PRODUCTS', label: '\u5546\u54c1\u7ba1\u7406' },
   { key: 'PRODUCT_TRANSACTIONS', label: '\u5546\u54c1\u6d41\u6c34' },
   { key: 'ORDERS', label: '\u8ba2\u5355\u7ba1\u7406' },
-  { key: 'ADMINS', label: '\u5458\u5de5\u7ba1\u7406' }
+  { key: 'ADMINS', label: '\u5458\u5de5\u7ba1\u7406' },
+  { key: 'OPERATION_RECORDS', label: '\u5546\u54c1\u64cd\u4f5c\u8bb0\u5f55' }
 ]
 
 const rows = ref([])
@@ -132,6 +134,13 @@ async function save() {
   }
 
   try {
+    await ElMessageBox.confirm(
+      editingId.value
+        ? `确认保存员工“${form.name}”的账号资料和权限配置吗？权限变化将立即生效。`
+        : `确认新增员工“${form.name}”吗？该员工保存后即可按所选权限使用后台。`,
+      editingId.value ? '确认修改员工' : '确认新增员工',
+      { confirmButtonText: '确认保存', cancelButtonText: '取消', type: 'warning' }
+    )
     if (editingId.value) {
       await client.put(`/admin/admin-users/${editingId.value}`, payload)
     } else {
@@ -141,7 +150,7 @@ async function save() {
     dialogVisible.value = false
     load()
   } catch (error) {
-    ElMessage.error(error.message)
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message)
   }
 }
 
@@ -222,7 +231,7 @@ onMounted(() => {
         <template #default="{ row }">
           <div class="inline-action-group">
             <el-button
-              v-if="row.name !== TEXT.superAdmin"
+              v-if="row.role !== 'SUPER_ADMIN'"
               type="primary"
               plain
               @click="openEdit(row)"
@@ -230,14 +239,14 @@ onMounted(() => {
               {{ TEXT.edit }}
             </el-button>
             <el-button
-              v-if="row.name !== TEXT.superAdmin"
+              v-if="row.role !== 'SUPER_ADMIN'"
               type="warning"
               plain
               @click="toggleStatus(row)"
             >
               {{ row.enabled ? TEXT.disabled : TEXT.enabled }}
             </el-button>
-            <el-button type="danger" plain @click="openPasswordDialog(row)">
+            <el-button v-if="row.role !== 'SUPER_ADMIN'" type="danger" plain @click="openPasswordDialog(row)">
               {{ TEXT.updatePassword }}
             </el-button>
           </div>
@@ -256,7 +265,7 @@ onMounted(() => {
     </div>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="920px" :close-on-click-modal="false">
-      <el-form label-position="top">
+      <el-form label-position="top" autocomplete="off">
         <div class="dialog-grid">
           <div>
             <div class="base-grid">
@@ -267,7 +276,13 @@ onMounted(() => {
                 <el-input v-model="form.email" />
               </el-form-item>
               <el-form-item v-if="!editingId" :label="TEXT.initialPassword" class="base-span-2">
-                <el-input v-model="form.password" type="password" show-password />
+                <el-input
+                  v-model="form.password"
+                  type="password"
+                  name="employee-initial-password"
+                  autocomplete="new-password"
+                  show-password
+                />
               </el-form-item>
             </div>
           </div>
@@ -300,12 +315,24 @@ onMounted(() => {
       width="460px"
       :close-on-click-modal="false"
     >
-      <el-form label-position="top">
+      <el-form label-position="top" autocomplete="off">
         <el-form-item label="新密码">
-          <el-input v-model="passwordForm.password" type="password" show-password />
+          <el-input
+            v-model="passwordForm.password"
+            type="password"
+            name="employee-reset-new-password"
+            autocomplete="new-password"
+            show-password
+          />
         </el-form-item>
         <el-form-item label="确认新密码">
-          <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+          <el-input
+            v-model="passwordForm.confirmPassword"
+            type="password"
+            name="employee-reset-confirm-password"
+            autocomplete="new-password"
+            show-password
+          />
         </el-form-item>
       </el-form>
 

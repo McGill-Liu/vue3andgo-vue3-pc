@@ -1,22 +1,34 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import client from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
+import { useTableSort } from '../../utils/tableSort'
+import { dateTimeFormatter } from '../../utils/dateTime'
 
 const auth = useAuthStore()
 const loading = ref(false)
 const rows = ref([])
 const currentPage = ref(1)
 const pageSize = ref(10)
+const { defaultSort, handleSortChange, sortRows } = useTableSort()
+const canEdit = computed(() => auth.hasEditPermission('NOTIFICATIONS'))
 const statusMeta = {
   UNPROCESSED: { text: '待处理', type: 'warning' },
   PROCESSED: { text: '已处理', type: 'success' }
 }
+const typeMeta = {
+  ORDER_CREATED: '新订单',
+  ORDER_CANCELLED: '订单取消'
+}
+
+function notificationTypeText(type) {
+  return typeMeta[type] || '其他通知'
+}
 
 const pagedRows = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
-  return rows.value.slice(start, start + pageSize.value)
+  return sortRows(rows.value).slice(start, start + pageSize.value)
 })
 
 watch([rows, pageSize], ([list]) => {
@@ -38,12 +50,26 @@ async function fetchRows() {
   }
 }
 
-async function processRow(id) {
+async function processRow(row) {
+  if (!canEdit.value) {
+    ElMessage.warning('当前账号只有查看权限，不能处理待办事项')
+    return
+  }
   try {
-    await client.post(`/admin/notifications/${id}/process`)
+    await ElMessageBox.confirm(
+      '是否已经处理完此业务？此处不直接处理相关业务，只是记录状态，方便管理待办事项。',
+      '确认处理',
+      {
+        confirmButtonText: '确认',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    await client.post(`/admin/notifications/${row.id}/process`)
     ElMessage.success('已处理')
     fetchRows()
   } catch (error) {
+    if (error === 'cancel' || error === 'close') return
     ElMessage.error(error.message)
   }
 }
@@ -55,30 +81,37 @@ onMounted(fetchRows)
   <section class="page-card">
     <div class="section-head">
       <div>
-        <h2>通知中心</h2>
+        <h2>待办事项</h2>
         <p>右上角红色数字与这里同步，未处理通知会一直保留，直到人工确认。</p>
       </div>
       <el-button @click="fetchRows">刷新</el-button>
     </div>
-    <el-table :data="pagedRows" table-layout="fixed" v-loading="loading" style="width: 100%">
-      <el-table-column prop="title" label="标题" />
-      <el-table-column prop="type" label="类型" />
-      <el-table-column label="状态">
+    <el-table :data="pagedRows" table-layout="fixed" v-loading="loading" style="width: 100%" :default-sort="defaultSort" @sort-change="handleSortChange">
+      <el-table-column prop="title" label="标题" sortable="custom" />
+      <el-table-column prop="type" label="类型" sortable="custom">
+        <template #default="{ row }">
+          {{ notificationTypeText(row.type) }}
+        </template>
+      </el-table-column>
+      <el-table-column prop="status" label="状态" sortable="custom">
         <template #default="{ row }">
           <span class="compact-tag" :class="statusMeta[row.status]?.type || 'info'">{{ statusMeta[row.status]?.text || row.status }}</span>
         </template>
       </el-table-column>
+      <el-table-column prop="createdAt" label="创建时间" sortable="custom" min-width="170" :formatter="dateTimeFormatter" />
       <el-table-column prop="content" label="内容" />
       <el-table-column label="操作">
         <template #default="{ row }">
           <el-button
             v-if="row.status === 'UNPROCESSED'"
-            type="danger"
+            :type="canEdit ? 'danger' : 'info'"
             plain
             class="status-action pending"
-            @click="processRow(row.id)"
+            :disabled="!canEdit"
+            :title="canEdit ? '处理待办事项' : '当前账号只有查看权限'"
+            @click="processRow(row)"
           >
-            待处理
+            {{ canEdit ? '待处理' : '仅查看' }}
           </el-button>
           <el-button
             v-else

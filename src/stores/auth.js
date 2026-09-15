@@ -2,11 +2,11 @@ import { defineStore } from 'pinia'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    profile: JSON.parse(localStorage.getItem('pc_profile') || 'null'),
+    profile: JSON.parse(sessionStorage.getItem('pc_profile') || 'null'),
     notificationCount: 0
   }),
   getters: {
-    isLoggedIn: (state) => Boolean(state.profile?.accessToken) && Number(localStorage.getItem('pc_expires_at') || 0) > Date.now(),
+    isLoggedIn: (state) => Boolean(state.profile?.accessToken) && Number(sessionStorage.getItem('pc_expires_at') || 0) > Date.now(),
     role: (state) => state.profile?.role || '',
     permissions: (state) => state.profile?.permissions || {},
     isSuperAdmin() {
@@ -16,24 +16,24 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setProfile(payload) {
       this.profile = payload
-      localStorage.setItem('pc_profile', JSON.stringify(payload))
-      localStorage.setItem('pc_access_token', payload.accessToken)
-      localStorage.setItem('pc_refresh_token', payload.refreshToken)
-      localStorage.setItem('pc_expires_at', String(Date.now() + 2 * 60 * 60 * 1000))
+      sessionStorage.setItem('pc_profile', JSON.stringify(payload))
+      sessionStorage.setItem('pc_access_token', payload.accessToken)
+      sessionStorage.setItem('pc_refresh_token', payload.refreshToken)
+      sessionStorage.setItem('pc_expires_at', String(Date.now() + 2 * 60 * 60 * 1000))
     },
     logout() {
       this.profile = null
       this.notificationCount = 0
-      localStorage.removeItem('pc_profile')
-      localStorage.removeItem('pc_access_token')
-      localStorage.removeItem('pc_refresh_token')
-      localStorage.removeItem('pc_expires_at')
+      sessionStorage.removeItem('pc_profile')
+      sessionStorage.removeItem('pc_access_token')
+      sessionStorage.removeItem('pc_refresh_token')
+      sessionStorage.removeItem('pc_expires_at')
     },
     setNotificationCount(count) {
       this.notificationCount = count
     },
     remainingSessionMs() {
-      return Math.max(0, Number(localStorage.getItem('pc_expires_at') || 0) - Date.now())
+      return Math.max(0, Number(sessionStorage.getItem('pc_expires_at') || 0) - Date.now())
     },
     hasViewPermission(menuKey) {
       if (this.isSuperAdmin) return true
